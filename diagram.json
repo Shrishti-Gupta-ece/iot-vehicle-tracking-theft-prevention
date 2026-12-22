@@ -1,0 +1,171 @@
+{
+ "version": 1,
+ "editor": "wokwi",
+ "parts": [
+  {
+   "type": "board-esp32-devkit-c-v4",
+   "id": "esp",
+   "left": 0,
+   "top": 0,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-relay-module",
+   "id": "relay",
+   "left": 180,
+   "top": 0,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-buzzer",
+   "id": "bz",
+   "left": 180,
+   "top": 110,
+   "attrs": {}
+  },
+  {
+   "type": "wokwi-led",
+   "id": "red",
+   "left": -100,
+   "top": 30,
+   "attrs": {
+    "color": "red"
+   }
+  },
+  {
+   "type": "wokwi-led",
+   "id": "eng",
+   "left": 360,
+   "top": 0,
+   "attrs": {
+    "color": "green"
+   }
+  },
+  {
+   "type": "wokwi-resistor",
+   "id": "r1",
+   "left": -120,
+   "top": 100,
+   "attrs": {
+    "value": "220"
+   }
+  },
+  {
+   "type": "wokwi-resistor",
+   "id": "r2",
+   "left": 300,
+   "top": 90,
+   "attrs": {
+    "value": "220"
+   }
+  },
+  {
+   "type": "wokwi-pushbutton",
+   "id": "btn",
+   "left": 180,
+   "top": 200,
+   "attrs": {
+    "color": "blue",
+    "label": "DRIVE"
+   }
+  }
+ ],
+ "connections": [
+  [
+   "esp:TX",
+   "$serialMonitor:RX",
+   "",
+   []
+  ],
+  [
+   "esp:RX",
+   "$serialMonitor:TX",
+   "",
+   []
+  ],
+  [
+   "esp:25",
+   "relay:IN",
+   "orange",
+   []
+  ],
+  [
+   "esp:5V",
+   "relay:VCC",
+   "red",
+   []
+  ],
+  [
+   "esp:GND.2",
+   "relay:GND",
+   "black",
+   []
+  ],
+  [
+   "esp:5V",
+   "relay:COM",
+   "red",
+   []
+  ],
+  [
+   "relay:NC",
+   "r2:1",
+   "green",
+   []
+  ],
+  [
+   "r2:2",
+   "eng:A",
+   "green",
+   []
+  ],
+  [
+   "eng:C",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "esp:26",
+   "bz:2",
+   "purple",
+   []
+  ],
+  [
+   "bz:1",
+   "esp:GND.2",
+   "black",
+   []
+  ],
+  [
+   "esp:27",
+   "r1:1",
+   "red",
+   []
+  ],
+  [
+   "r1:2",
+   "red:A",
+   "red",
+   []
+  ],
+  [
+   "red:C",
+   "esp:GND.1",
+   "black",
+   []
+  ],
+  [
+   "esp:4",
+   "btn:1.l",
+   "blue",
+   []
+  ],
+  [
+   "btn:2.l",
+   "esp:GND.3",
+   "black",
+   []
+  ]
+ ]
+}

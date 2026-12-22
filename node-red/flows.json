@@ -1,0 +1,365 @@
+[
+ {
+  "id": "tab",
+  "type": "tab",
+  "label": "Vehicle Tracker"
+ },
+ {
+  "id": "br",
+  "type": "mqtt-broker",
+  "name": "HiveMQ",
+  "broker": "broker.hivemq.com",
+  "port": "1883",
+  "protocolVersion": "4",
+  "keepalive": "60",
+  "cleansession": true
+ },
+ {
+  "id": "ut",
+  "type": "ui_tab",
+  "name": "Vehicle",
+  "icon": "dashboard"
+ },
+ {
+  "id": "g1",
+  "type": "ui_group",
+  "name": "Control",
+  "tab": "ut",
+  "order": 1,
+  "width": 6
+ },
+ {
+  "id": "g2",
+  "type": "ui_group",
+  "name": "Live Map",
+  "tab": "ut",
+  "order": 2,
+  "width": 12
+ },
+ {
+  "id": "in_d",
+  "type": "mqtt in",
+  "z": "tab",
+  "x": 120,
+  "y": 80,
+  "wires": [
+   [
+    "parse"
+   ]
+  ],
+  "topic": "vt-change-me-7391/data",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "br",
+  "name": "data"
+ },
+ {
+  "id": "in_s",
+  "type": "mqtt in",
+  "z": "tab",
+  "x": 120,
+  "y": 300,
+  "wires": [
+   [
+    "st"
+   ]
+  ],
+  "topic": "vt-change-me-7391/status",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "br",
+  "name": "status"
+ },
+ {
+  "id": "in_a",
+  "type": "mqtt in",
+  "z": "tab",
+  "x": 120,
+  "y": 360,
+  "wires": [
+   [
+    "al"
+   ]
+  ],
+  "topic": "vt-change-me-7391/alert",
+  "qos": "0",
+  "datatype": "auto-detect",
+  "broker": "br",
+  "name": "alert"
+ },
+ {
+  "id": "parse",
+  "type": "json",
+  "z": "tab",
+  "x": 280,
+  "y": 80,
+  "wires": [
+   [
+    "spd",
+    "map",
+    "stats"
+   ]
+  ],
+  "property": "payload",
+  "action": "obj"
+ },
+ {
+  "id": "spd",
+  "type": "function",
+  "z": "tab",
+  "x": 440,
+  "y": 40,
+  "wires": [
+   [
+    "gauge"
+   ]
+  ],
+  "name": "speed",
+  "func": "return {payload: msg.payload.speed};",
+  "outputs": 1
+ },
+ {
+  "id": "gauge",
+  "type": "ui_gauge",
+  "z": "tab",
+  "x": 600,
+  "y": 40,
+  "wires": [],
+  "group": "g1",
+  "order": 4,
+  "width": 6,
+  "height": 4,
+  "gtype": "gage",
+  "title": "Speed",
+  "label": "km/h",
+  "format": "{{value}}",
+  "min": 0,
+  "max": 120,
+  "colors": [
+   "#00b500",
+   "#e6e600",
+   "#ca3838"
+  ]
+ },
+ {
+  "id": "map",
+  "type": "function",
+  "z": "tab",
+  "x": 440,
+  "y": 90,
+  "wires": [
+   [
+    "wm"
+   ]
+  ],
+  "name": "marker",
+  "outputs": 1,
+  "func": "const p = msg.payload;\nreturn {payload:{name:'Vehicle', lat:p.lat, lon:p.lon, icon:'car', iconColor: p.locked?'red':'green', speed:p.speed}};"
+ },
+ {
+  "id": "wm",
+  "type": "worldmap",
+  "z": "tab",
+  "x": 600,
+  "y": 90,
+  "wires": [],
+  "name": "map",
+  "lat": "12.9716",
+  "lon": "77.5946",
+  "zoom": "16",
+  "path": "/worldmap"
+ },
+ {
+  "id": "iframe",
+  "type": "ui_template",
+  "z": "tab",
+  "x": 600,
+  "y": 200,
+  "wires": [
+   []
+  ],
+  "group": "g2",
+  "order": 1,
+  "width": 12,
+  "height": 9,
+  "name": "map view",
+  "templateScope": "local",
+  "format": "<iframe src=\"/worldmap\" style=\"width:100%;height:100%;border:0\"></iframe>"
+ },
+ {
+  "id": "stats",
+  "type": "function",
+  "z": "tab",
+  "x": 440,
+  "y": 160,
+  "wires": [
+   [
+    "trip"
+   ],
+   [
+    "csv"
+   ]
+  ],
+  "name": "trip stats + history",
+  "outputs": 2,
+  "func": "const p = msg.payload, now = Date.now();\nconst s = context.get('s') || {km:0, idle:0, moving:0, sum:0};\nconst last = context.get('last');\nif (last) {\n  const r = Math.PI/180, dLat=(p.lat-last.lat)*r, dLon=(p.lon-last.lon)*r;\n  const a = Math.sin(dLat/2)**2 + Math.cos(p.lat*r)*Math.cos(last.lat*r)*Math.sin(dLon/2)**2;\n  const km = 12742*Math.asin(Math.sqrt(a));\n  const dt = Math.min((now-last.t)/1000, 10);\n  if (p.speed > 2) { s.km += km; s.moving++; s.sum += p.speed; } else s.idle += dt;\n}\ncontext.set('s', s); context.set('last', {lat:p.lat, lon:p.lon, t:now});\nconst avg = s.moving ? s.sum/s.moving : 0;\nreturn [{payload:`${s.km.toFixed(2)} km | avg ${avg.toFixed(1)} km/h | idle ${Math.round(s.idle)} s`},\n        {payload:`${new Date(now).toISOString()},${p.lat},${p.lon},${p.speed},${p.locked}`}];"
+ },
+ {
+  "id": "trip",
+  "type": "ui_text",
+  "z": "tab",
+  "x": 620,
+  "y": 150,
+  "wires": [],
+  "group": "g1",
+  "order": 5,
+  "width": 6,
+  "height": 1,
+  "label": "Trip",
+  "format": "{{msg.payload}}"
+ },
+ {
+  "id": "csv",
+  "type": "file",
+  "z": "tab",
+  "x": 620,
+  "y": 190,
+  "wires": [
+   []
+  ],
+  "name": "route_history.csv",
+  "filename": "route_history.csv",
+  "filenameType": "str",
+  "appendNewline": true,
+  "createDir": false,
+  "overwriteFile": "false",
+  "encoding": "utf8"
+ },
+ {
+  "id": "st",
+  "type": "ui_text",
+  "z": "tab",
+  "x": 440,
+  "y": 300,
+  "wires": [],
+  "group": "g1",
+  "order": 3,
+  "width": 6,
+  "height": 2,
+  "label": "Status",
+  "format": "{{msg.payload}}"
+ },
+ {
+  "id": "al",
+  "type": "function",
+  "z": "tab",
+  "x": 280,
+  "y": 360,
+  "wires": [
+   [
+    "toast",
+    "tg"
+   ]
+  ],
+  "name": "alert text",
+  "outputs": 1,
+  "func": "msg.payload = 'ALERT: ' + msg.payload;\nreturn msg;"
+ },
+ {
+  "id": "toast",
+  "type": "ui_toast",
+  "z": "tab",
+  "x": 460,
+  "y": 360,
+  "wires": [],
+  "position": "top right",
+  "displayTime": "6",
+  "topic": "Theft alert",
+  "name": "popup"
+ },
+ {
+  "id": "tg",
+  "type": "function",
+  "z": "tab",
+  "x": 460,
+  "y": 420,
+  "wires": [
+   [
+    "http"
+   ]
+  ],
+  "name": "Telegram (optional)",
+  "outputs": 1,
+  "func": "const t=env.get('TG_TOKEN'), c=env.get('TG_CHAT');\nif(!t||!c) return null;\nreturn {method:'GET', url:`https://api.telegram.org/bot${t}/sendMessage?chat_id=${c}&text=${encodeURIComponent(msg.payload)}`};"
+ },
+ {
+  "id": "http",
+  "type": "http request",
+  "z": "tab",
+  "x": 640,
+  "y": 420,
+  "wires": [
+   []
+  ],
+  "method": "use",
+  "ret": "txt",
+  "url": ""
+ },
+ {
+  "id": "b1",
+  "type": "ui_button",
+  "z": "tab",
+  "x": 160,
+  "y": 500,
+  "wires": [
+   [
+    "out"
+   ]
+  ],
+  "group": "g1",
+  "order": 1,
+  "width": 3,
+  "height": 1,
+  "label": "LOCK",
+  "bgcolor": "#c62828",
+  "payload": "LOCK:change-this-secret",
+  "payloadType": "str",
+  "topic": "",
+  "name": "LOCK"
+ },
+ {
+  "id": "b2",
+  "type": "ui_button",
+  "z": "tab",
+  "x": 160,
+  "y": 560,
+  "wires": [
+   [
+    "out"
+   ]
+  ],
+  "group": "g1",
+  "order": 2,
+  "width": 3,
+  "height": 1,
+  "label": "UNLOCK",
+  "bgcolor": "#2e7d32",
+  "payload": "UNLOCK:change-this-secret",
+  "payloadType": "str",
+  "topic": "",
+  "name": "UNLOCK"
+ },
+ {
+  "id": "out",
+  "type": "mqtt out",
+  "z": "tab",
+  "x": 380,
+  "y": 530,
+  "wires": [],
+  "topic": "vt-change-me-7391/control",
+  "qos": "1",
+  "retain": "false",
+  "broker": "br",
+  "name": "control"
+ }
+]
