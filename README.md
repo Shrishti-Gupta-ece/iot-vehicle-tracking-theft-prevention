@@ -1,58 +1,109 @@
 # IoT Vehicle Tracking & Theft Prevention System
 
-GPS -> ESP32 -> MQTT -> Node-RED dashboard -> LOCK/UNLOCK -> ESP32 -> Relay
+An ESP32 based system that tracks a vehicle in real time, raises theft alerts and lets the owner lock or unlock the engine remotely. It is built in VS Code and tested in the Wokwi simulator, with a Node-RED dashboard.
 
-## Run it (no hardware)
-1. VS Code: install **PlatformIO IDE** and **Wokwi Simulator** (get the free licence via F1 > Wokwi: Request a New License).
-2. Open this folder. Change `TOPIC` and `CMD_TOKEN` in `include/config.h`.
-3. Build with PlatformIO (tick icon), then F1 > **Wokwi: Start Simulator**.
-4. Install Node.js, then:
+![Project overview](screenshots/01_project_overview.png)
 
-       npm install -g --unsafe-perm node-red
-       cd ~/.node-red
-       npm install node-red-dashboard node-red-contrib-web-worldmap
-       node-red
+## Features
+- Live location, speed and route on a map
+- Trip data (distance, average speed, idle time) and CSV history
+- Remote engine LOCK / UNLOCK with a command token
+- Alert and siren on movement while locked
+- Geofence alert beyond 200 m from the lock point
+- Engine is never cut while the vehicle is moving
+- Lock state is saved across restarts
+- Optional Telegram alerts
 
-5. Open http://localhost:1880, Menu > Import > `node-red/flows.json`.
-6. In the flow, replace the topic (3 MQTT in, 1 MQTT out) and the token (LOCK/UNLOCK buttons) with your values. Deploy.
-7. Dashboard: http://localhost:1880/ui
-
-node-red-dashboard is the older dashboard package (deprecated); it still suits this demo.
-
-## Test cases
-| Action | Expected |
+## Tech stack
+| Part | Used |
 |---|---|
-| Ctrl+click DRIVE (holds it), click again to release | Marker moves, speed 36 |
-| LOCK while stopped | After 5 s: red LED on, green "engine" LED off |
-| Drive while locked | Buzzer + popup alert |
-| Drive past 200 m while locked | Second popup: vehicle moved outside zone |
-| LOCK while driving | Pending; engine cuts only after 5 s stopped |
-| UNLOCK | Engine LED on, buzzer off |
-| Restart while locked (real board) | Lock is restored |
+| Controller | ESP32 |
+| GPS | Simulated (NEO-6M for real hardware) |
+| Outputs | Relay, buzzer, green and red LEDs |
+| Protocol | MQTT (broker.hivemq.com) |
+| Dashboard | Node-RED |
+| Tools | VS Code, PlatformIO, Wokwi |
 
-The simulator moves straight north, about 22 m per second.
+## How it works
+1. The ESP32 publishes location, speed and lock state as JSON every 2 seconds.
+2. Node-RED shows the data on the dashboard.
+3. The owner presses LOCK. The command goes back to the ESP32 over MQTT.
+4. The ESP32 waits until the vehicle has been stopped for 5 seconds, then cuts the engine through the relay.
+5. If the locked vehicle moves, the buzzer sounds and an alert appears.
 
-## Real hardware
-Set `SIMULATE_GPS 0` and your Wi-Fi details.
+## Project structure
+```
+vehicle-tracker/
+├── src/            ESP32 firmware
+├── include/        config.h (topic, token, settings)
+├── node-red/       flows.json (dashboard)
+├── screenshots/    test results
+├── diagram.json    Wokwi circuit
+├── wokwi.toml      Wokwi settings
+└── platformio.ini  build settings
+```
 
-| Part | Pin |
+## Setup
+**You need:** VS Code with the PlatformIO IDE and Wokwi Simulator extensions, a free Wokwi license, and Node.js LTS.
+
+1. Clone the repository and open the folder in VS Code.
+2. In `include/config.h`, set your own `TOPIC` and `CMD_TOKEN`.
+3. Build the project, then press F1 and choose **Wokwi: Start Simulator**.
+4. Install and start Node-RED:
+   ```bash
+   npm install -g node-red
+   node-red
+   ```
+5. Stop it with Ctrl+C, install the dashboard packages in the `.node-red` folder of your home directory, and start it again:
+   ```bash
+   cd ~/.node-red
+   npm install node-red-dashboard node-red-contrib-web-worldmap
+   node-red
+   ```
+6. Open http://localhost:1880, import `node-red/flows.json`, set the same topic and token, and click **Deploy**.
+7. Open the dashboard at http://localhost:1880/ui.
+
+For Telegram alerts, set the `TG_TOKEN` and `TG_CHAT` environment variables before starting Node-RED.
+
+## Using the simulator
+Ctrl+click the **DRIVE** button to start moving. Click it once to stop.
+
+| Indicator | Meaning |
 |---|---|
-| NEO-6M TX / RX | GPIO16 / GPIO17 (VCC per your module's label) |
-| Relay IN | GPIO25 (5 V VCC, common GND) |
-| Buzzer / LED | GPIO26 / GPIO27 (LED with 220 ohm) |
+| Green LED | Engine enabled |
+| Red LED | Engine locked |
+| Buzzer | Theft warning |
 
-Power: vehicle 12 V > 1 A fuse > LM2596 buck set to 5 V, with automotive surge protection.
-Some relay modules are active-LOW: test on the bench first and invert `setRelay` if needed.
+## Test results
+### 1. Normal driving
+![Normal driving](screenshots/02_normal_driving.png)
 
-## Deliberate changes from the guide
-- **No engine cut while moving.** Cutting power at speed can cause a crash.
-- **Relay uses COM + NC** (guide: NO), so a dead tracker does not stop the vehicle. The trade-off: cutting the tracker's power defeats the lock.
-- Geofence is in metres around the parking spot, not in degrees around a fixed point.
-- Commands carry a token and reconnection is non-blocking.
+### 2. LOCK received while parked
+![Lock received](screenshots/03_lock_received.png)
 
-## Limits
-The public broker is unencrypted, so anyone who sniffs the token can control the device. A product needs a private broker with TLS and logins.
-Use a relay on an LED or bench motor. A real vehicle installation (starter circuit, rated automotive relay) needs a qualified auto electrician.
+### 3. Engine locked
+![Engine locked](screenshots/04_engine_locked.png)
 
-## Not included (extensions)
-SIM800L SMS fallback, Twilio, ignition sensing, InfluxDB/Grafana (route history is saved to `route_history.csv`).
+### 4. Theft alert
+![Theft alert](screenshots/05_theft_alert.png)
+
+### 5. Geofence alert
+![Geofence alert](screenshots/06_geofence_alert.png)
+
+### 6. Engine unlocked
+![Engine unlocked](screenshots/07_engine_unlocked.png)
+
+### 7. Safety: LOCK while driving
+![Safety lock](screenshots/08_safety_lock_while_driving.png)
+
+## Limitations
+- GPS and vehicle movement are simulated. It has not been tested on a real vehicle.
+- The public MQTT broker is for demo only. Real use needs a private broker with TLS and authentication.
+- SMS alerts and InfluxDB / Grafana are not included.
+
+## Future scope
+- Real NEO-6M GPS and GSM module
+- Mobile app
+- Secure private broker and database
+
+> **Safety:** A relay on a real vehicle should be fitted only by a qualified auto electrician.
