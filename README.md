@@ -2,7 +2,7 @@
 
 An ESP32 based system that tracks a vehicle in real time, raises theft alerts and lets the owner lock or unlock the engine remotely. It is built in VS Code and tested in the Wokwi simulator, with a Node-RED dashboard.
 
-![Project overview](screenshots/01_project_overview.png)
+![Project overview](doc/01_project_overview.png)
 
 ## Features
 - Live location, speed and route on a map
@@ -76,25 +76,25 @@ Ctrl+click the **DRIVE** button to start moving. Click it once to stop.
 
 ## Test results
 ### 1. Normal driving
-![Normal driving](screenshots/02_normal_driving.png)
+![Normal driving](doc/02_normal_driving.png)
 
 ### 2. LOCK received while parked
-![Lock received](screenshots/03_lock_received.png)
+![Lock received](doc/03_lock_received.png)
 
 ### 3. Engine locked
-![Engine locked](screenshots/04_engine_locked.png)
+![Engine locked](doc/04_engine_locked.png)
 
 ### 4. Theft alert
-![Theft alert](screenshots/05_theft_alert.png)
+![Theft alert](doc/05_theft_alert.png)
 
 ### 5. Geofence alert
-![Geofence alert](screenshots/06_geofence_alert.png)
+![Geofence alert](doc/06_geofence_alert.png)
 
 ### 6. Engine unlocked
-![Engine unlocked](screenshots/07_engine_unlocked.png)
+![Engine unlocked](doc/07_engine_unlocked.png)
 
 ### 7. Safety: LOCK while driving
-![Safety lock](screenshots/08_safety_lock_while_driving.png)
+![Safety lock](doc/08_safety_lock_while_driving.png)
 
 ## Limitations
 - GPS and vehicle movement are simulated. It has not been tested on a real vehicle.
